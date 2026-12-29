@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SHENZHEN 2027 · Glass</title>
+<title>Shenzhen Retail &amp; Consumer Innovation Immersion · Prepared for ChoZan</title>
 <style>
   :root {
     --ink:#15171a; --dim:#474c52; --line:rgba(21,23,26,.10);
@@ -1828,6 +1828,18 @@ footer {
       });
     }
 
+    var lastBounds = null;
+    function fitOverview(animate) {
+      if (!lastBounds) return;
+      map.invalidateSize();
+      if (animate && map.flyToBounds) {
+        map.flyToBounds(lastBounds, { padding: [32, 32], maxZoom: 13, duration: 0.65 });
+      } else {
+        map.fitBounds(lastBounds, { padding: [32, 32], maxZoom: 13 });
+        if (localState.view === 'sz' && map.getZoom() < 12) map.setZoom(12);
+      }
+    }
+
     function openFloatCard(badge, st) {
       var photoUri = (st.photo && MAP_PHOTOS[st.photo]) ? MAP_PHOTOS[st.photo] : '';
       var amap = 'https://uri.amap.com/marker?position=' + st.lon + ',' + st.lat + '&name=' + encodeURIComponent(st.addr_cn || st.label);
@@ -1859,6 +1871,7 @@ footer {
         fcard.classList.remove('open');
         localState.selectedIdx = -1;
         syncActiveUI();
+        fitOverview(true);
       };
     }
 
@@ -2009,20 +2022,19 @@ footer {
         }
       });
 
+      var ptsForBounds = [];
+      if (localState.view === 'sz' && szRouteCoords.length >= 2) {
+        ptsForBounds = szRouteCoords;
+      } else if (allRouteCoords.length >= 2) {
+        ptsForBounds = allRouteCoords;
+      } else {
+        ptsForBounds = stops.map(function(s) { return projectPt(s.lat, s.lon); });
+      }
+      lastBounds = L.latLngBounds(ptsForBounds);
+
       if (refit) {
-        var ptsForBounds = [];
-        if (localState.view === 'sz' && szRouteCoords.length >= 2) {
-          ptsForBounds = szRouteCoords;
-        } else if (allRouteCoords.length >= 2) {
-          ptsForBounds = allRouteCoords;
-        } else {
-          ptsForBounds = stops.map(function(s) { return projectPt(s.lat, s.lon); });
-        }
-        var bounds = L.latLngBounds(ptsForBounds);
         setTimeout(function() {
-          map.invalidateSize();
-          map.fitBounds(bounds, { padding: [32, 32], maxZoom: 13 });
-          if (localState.view === 'sz' && map.getZoom() < 12) map.setZoom(12);
+          fitOverview(false);
         }, 80);
       }
     }
