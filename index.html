@@ -800,7 +800,7 @@ footer {
     @bottom-right { content: none; }
   }
   html, body { background: #f6efe3 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-  #sky, #scrim, .rail-spacer, #rail, .sz-lb, .xbtn, .cue, .sz-tile-btn, .sz-toast, .pills .pill, .sz-map-topctrl, .sz-float-card { display: none !important; }
+  #sky, #scrim, .rail-spacer, #rail, .sz-lb, .xbtn, .cue, .sz-tile-btn, .sz-map-float-tools, .sz-leg-hint, .sz-toast, .pills .pill, .sz-map-topctrl, .sz-float-card { display: none !important; }
   .shell { display: block !important; max-width: 100% !important; padding: 0 !important; }
   main { padding-top: 0 !important; }
   .reveal, .js .reveal { opacity: 1 !important; transform: none !important; }
@@ -913,9 +913,21 @@ footer {
   /* Top-right floating controls inside the map */
   .sz-map-topctrl {
     display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
-    padding:10px 14px; background:rgba(253,249,242,.96);
+    padding:9px 14px; background:rgba(253,249,242,.96);
     border-bottom:1px solid rgba(143,58,34,.12);
   }
+  .sz-map-topctrl:empty { display:none; }
+  .sz-map-float-tools {
+    position:absolute; top:10px; right:10px; z-index:420;
+    display:flex; gap:5px; align-items:center;
+  }
+  .sz-map-float-tools .sz-tile-btn {
+    background:rgba(253,249,242,.92); color:#2f4f4a;
+    border:1px solid rgba(51,99,92,.24);
+    box-shadow:0 3px 10px rgba(34,26,18,.16);
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  }
+  .sz-map-float-tools .sz-tile-btn:hover { background:#33635c; color:#fff; border-color:#33635c; }
   .sz-map-stops { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
   .sz-grp-lbl {
     font:700 9.5px/1 ui-monospace,Menlo,monospace; letter-spacing:.1em; text-transform:uppercase;
@@ -1725,15 +1737,16 @@ footer {
     var localState = { choice: '7A', planB: false, mapMode: 'instant', view: 'sz', showRoutes: true, selectedIdx: -1 };
 
     box.innerHTML = ''
-      + '<div class="sz-map-topctrl">'
+      + '<div class="sz-map-topctrl" id="topctrl-' + secId + '">'
       + '  <div class="sz-map-stops" id="mode-' + secId + '"></div>'
-      + '  <div class="sz-map-stops">'
-      + '    <button type="button" class="sz-tile-btn" id="rline-' + secId + '">Route: Road ✓</button>'
-      + '    <button type="button" class="sz-tile-btn" id="tile-' + secId + '">Map: Bilingual ▾</button>'
-      + '  </div>'
       + '</div>'
       + '<div class="sz-map-stage">'
       + '  <div class="sz-lmap" id="lmap-' + secId + '"></div>'
+      + '  <div class="sz-map-float-tools no-export">'
+      + '    <button type="button" class="sz-tile-btn" id="reset-' + secId + '" title="Reset to full overview">↺</button>'
+      + '    <button type="button" class="sz-tile-btn" id="rline-' + secId + '">Road ✓</button>'
+      + '    <button type="button" class="sz-tile-btn" id="tile-' + secId + '">Bilingual ▾</button>'
+      + '  </div>'
       + '  <div class="sz-float-card" id="fcard-' + secId + '"></div>'
       + '</div>'
       + '<div class="sz-legbar" id="legbar-' + secId + '"></div>';
@@ -1767,6 +1780,8 @@ footer {
 
     var tileBtn = document.getElementById('tile-' + secId);
     var rlineBtn = document.getElementById('rline-' + secId);
+    var resetBtn = document.getElementById('reset-' + secId);
+    var topctrlEl = document.getElementById('topctrl-' + secId);
     var fcard = document.getElementById('fcard-' + secId);
     var modeEl = document.getElementById('mode-' + secId);
     var legbarEl = document.getElementById('legbar-' + secId);
@@ -1789,11 +1804,11 @@ footer {
       map.removeLayer(liveEsri); map.removeLayer(liveAmapZh); map.removeLayer(liveAmapEn);
       if (mode === 'instant') {
         if (!map.hasLayer(offlineGroup)) offlineGroup.addTo(map);
-        liveEsri.addTo(map); tileBtn.textContent = 'Map: Bilingual ▾';
+        liveEsri.addTo(map); tileBtn.textContent = 'Bilingual ▾';
       } else if (mode === 'amap_zh') {
-        liveAmapZh.addTo(map); tileBtn.textContent = 'Map: 高德中文 ▾';
+        liveAmapZh.addTo(map); tileBtn.textContent = '高德中文 ▾';
       } else {
-        liveAmapEn.addTo(map); tileBtn.textContent = 'Map: Amap EN ▾';
+        liveAmapEn.addTo(map); tileBtn.textContent = 'Amap EN ▾';
       }
       draw(false);
     }
@@ -1805,8 +1820,15 @@ footer {
 
     rlineBtn.addEventListener('click', function() {
       localState.showRoutes = !localState.showRoutes;
-      rlineBtn.textContent = localState.showRoutes ? 'Route: Road ✓' : 'Route: Pins Only';
+      rlineBtn.textContent = localState.showRoutes ? 'Road ✓' : 'Pins Only';
       draw(false);
+    });
+
+    resetBtn.addEventListener('click', function() {
+      fcard.classList.remove('open');
+      localState.selectedIdx = -1;
+      syncActiveUI();
+      fitOverview(true);
     });
 
     var layerGroup = L.layerGroup().addTo(map);
@@ -2069,13 +2091,7 @@ footer {
         bAll.onclick = function() { localState.view = 'all'; renderModeBar(); draw(true); };
         modeEl.appendChild(bAll);
       } else {
-        addLbl('Zoom');
-        var bFit = document.createElement('button');
-        bFit.type = 'button';
-        bFit.className = 'sz-chip on';
-        bFit.textContent = 'HKIA ↔ Kowloon';
-        bFit.onclick = function() { draw(true); };
-        modeEl.appendChild(bFit);
+        topctrlEl.style.display = 'none';
       }
 
       if (cfg.has_choice_toggle) {
